@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NAS Indexer</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--text:#1d1d1b;--muted:#6b6b66;--line:#e2e1dc;--accent:#2f6f9f;--sel:#dbe9f5;--hover:#f0efea}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1c1e;--card:#242528;--text:#ececea;--muted:#9a9a95;--line:#36373a;--accent:#6aa9d8;--sel:#2c3d4d;--hover:#2c2d30}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--text)}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:16px;margin:0 8px 0 0;font-weight:600}
+nav button,.btn{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+#q{flex:1;min-width:220px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font:inherit}
+#scanbox{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px}
+main{padding:16px;max-width:1500px;margin:0 auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.card .n{font-size:24px;font-weight:600}
+.card .l{color:var(--muted)}
+h2{font-size:15px;margin:18px 0 8px}
+.cats{display:flex;flex-wrap:wrap;gap:8px}
+.cat{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer}
+.cat b{font-weight:600;margin-left:6px}
+.bar{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap;color:var(--muted)}
+.bar select{padding:5px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;user-select:none}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12px;background:var(--bg)}
+tr:hover td{background:var(--hover)}
+tr.sel td{background:var(--sel)}
+tr.ign td{opacity:.5}
+td.st{width:28px;text-align:center}
+td.name{font-weight:500;word-break:break-all}
+td.path{color:var(--muted);font-size:12px;word-break:break-all}
+td.num{white-space:nowrap;color:var(--muted);text-align:right}
+.cls{white-space:nowrap}
+.cls small{color:var(--muted)}
+.reason{color:var(--muted);font-size:12px}
+#more{margin:12px auto;display:block}
+#menu{position:fixed;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:4px;min-width:230px;display:none}
+#menu div{padding:7px 12px;border-radius:5px;cursor:pointer}
+#menu div:hover{background:var(--hover)}
+#menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:30;display:none;align-items:center;justify-content:center}
+.dialog{background:var(--card);border-radius:12px;padding:18px 20px;width:min(560px,94vw);max-height:88vh;overflow:auto}
+.dialog h3{margin:0 0 12px;font-size:16px}
+.dialog label{display:block;margin:8px 0 3px;color:var(--muted);font-size:12px}
+.dialog input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font:inherit}
+.dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:3px 10px;font-size:13px}
+.kv div:nth-child(odd){color:var(--muted)}
+.kv div{word-break:break-all}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:8px 16px;border-radius:8px;display:none;z-index:40}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+.hint{color:var(--muted);font-size:12px;margin-top:6px}
+footer{max-width:1500px;margin:0 auto;padding:18px 16px 26px;color:var(--muted);font-size:12px;text-align:center}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <h1>NAS Indexer</h1>
+  <nav>
+    <button data-view="home" class="on">Overview</button>
+    <button data-view="search">Search</button>
+    <button data-view="review">Review list</button>
+  </nav>
+  <input id="q" placeholder="Search by name, program, vendor, keyword …" autocomplete="off">
+  <div id="scanbox"><span id="scanstate"></span><button class="btn" id="scanbtn">Scan now</button></div>
+</header>
+<main id="main"></main>
+<footer>NAS Indexer · © 2026 <b>Wrasko Games</b> · <a href="https://discord.gg/nkxkg4PWa" target="_blank" rel="noopener">Join the Wrasko Games Discord</a> for updates and feedback</footer>
+
+<div id="menu"></div>
+<div class="overlay" id="ov"><div class="dialog" id="dlg"></div></div>
+<div id="toast"></div>
+<datalist id="catlist"></datalist>
+
+<script>
+const ST = {identified:["🟢","Identified"], probable:["🟡","Probably identified"],
+            unknown:["🔴","Unknown / needs review"], manual:["🔵","Manually identified"]};
+let view = "home", items = [], total = 0, selected = new Set(), lastClicked = null, filters = {};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtSize = b => { if (b == null) return ""; const u=["B","KB","MB","GB","TB"]; let i=0; while (b>=1024 && i<4){b/=1024;i++} return (i?b.toFixed(1):b)+" "+u[i]; };
+const fmtDate = t => t ? new Date(t*1000).toLocaleDateString() : "";
+const nf = n => (n ?? 0).toLocaleString();
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {});
+  return r.json();
+}
+function toast(msg) { const t=$("#toast"); t.textContent=msg; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none",2600); }
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.view));
+function go(v, f) {
+  view = v; filters = f || {};
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.view===v));
+  if (v === "home") home(); else list(true);
+}
+
+let qTimer; $("#q").oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { if (view==="home") view="search"; go(view, filters); }, 250); };
+
+// ---------- Overview ----------
+async function home() {
+  const s = await api("/api/stats");
+  const last = s.last_scan ? `Last scan ${new Date(s.last_scan.finished*1000).toLocaleString()}: ${nf(s.last_scan.seen)} files seen, ${nf(s.last_scan.analyzed)} analyzed.` : "No scan yet. Click \"Scan now\".";
+  $("#main").innerHTML = `
+    <div class="cards">
+      <div class="card" data-st=""><div class="n">${nf(s.total)}</div><div class="l">files indexed</div></div>
+      ${Object.entries(ST).map(([k,[e,l]]) => `<div class="card" data-st="${k}"><div class="n">${e} ${nf(s.status[k])}</div><div class="l">${l}</div></div>`).join("")}
+    </div>
+    <h2>Categories</h2>
+    <div class="cats">${s.categories.map(([c,n]) => `<span class="cat" data-cat="${esc(c)}">${esc(c)}<b>${nf(n)}</b></span>`).join("") || '<span class="hint">None yet</span>'}</div>
+    <p class="hint">${last}<br>Folders: ${s.roots.map(esc).join(", ")} · Ignored: ${nf(s.ignored)} · Missing from disk: ${nf(s.missing)}</p>`;
+  document.querySelectorAll(".card").forEach(c => c.onclick = () => c.dataset.st==="unknown" ? go("review") : go("search", c.dataset.st ? {status:c.dataset.st} : {}));
+  document.querySelectorAll(".cat").forEach(c => c.onclick = () => go("search", {category:c.dataset.cat}));
+}
+
+// ---------- List ----------
+async function list(reset) {
+  if (reset) { items = []; selected.clear(); extChips.cache = null; }
+  const p = new URLSearchParams({q:$("#q").value, limit:200, offset:items.length});
+  if (view === "review") p.set("review","1");
+  for (const [k,v] of Object.entries(filters)) p.set(k, v);
+  const r = await api("/api/search?" + p);
+  total = r.total; items = items.concat(r.items);
+  render();
+}
+
+function render() {
+  const title = view==="review" ? "Review list – unknown and uncertain files" :
+    filters.category ? `Category: ${esc(filters.category)}` : filters.status ? ST[filters.status][1] : "Search";
+  $("#main").innerHTML = `
+    ${view==="review" ? '<div class="cats" id="extchips" style="margin-bottom:10px"></div>' : ""}
+    <div class="bar"><b style="color:var(--text)">${title}</b>${filters.ext ? ` · file type <b style="color:var(--text)">.${esc(filters.ext)}</b> <a href="#" id="clearext">(show all)</a>` : ""} · ${nf(total)} results
+      <label><input type="checkbox" id="showign" ${filters.ignored==="1"?"checked":""}> show ignored</label>
+      <label><input type="checkbox" id="showmiss" ${filters.missing==="1"?"checked":""}> show missing files</label>
+      <span class="hint">Right-click for options · Ctrl/Shift-click to select several</span></div>
+    ${items.length ? `<table><thead><tr><th></th><th>File</th><th>Classification</th><th>Size</th><th>Modified</th></tr></thead>
+    <tbody>${items.map((f,i) => `<tr data-i="${i}" class="${selected.has(f.id)?"sel":""} ${f.ignored?"ign":""}">
+      <td class="st" title="${ST[f.status]?.[1]||""}">${f.missing?"⚪":ST[f.status]?.[0]||""}</td>
+      <td><div class="name">${esc(f.name)}</div><div class="path">${esc(f.folder)}</div></td>
+      <td><div class="cls">${esc(f.category||"–")}${f.product?` › <b>${esc(f.product)}</b>`:""}${f.kind?` › <small>${esc(f.kind)}</small>`:""}${f.version?` <small>v${esc(f.version)}</small>`:""}</div>
+          <div class="reason">${esc(f.reason||"")}${f.vendor?" · "+esc(f.vendor):""}</div></td>
+      <td class="num">${fmtSize(f.size)}</td><td class="num">${fmtDate(f.mtime)}</td></tr>`).join("")}</tbody></table>
+    ${items.length < total ? `<button class="btn" id="more">Show more (${nf(total-items.length)} left)</button>` : ""}`
+    : `<div class="empty">${view==="review" ? "No files need review 🎉" : "No results"}</div>`}`;
+  $("#showign").onchange = e => { filters.ignored = e.target.checked ? "1" : ""; list(true); };
+  $("#showmiss").onchange = e => { filters.missing = e.target.checked ? "1" : ""; list(true); };
+  if ($("#more")) $("#more").onclick = () => list(false);
+  if (view === "review") extChips();
+  document.querySelectorAll("tbody tr").forEach(tr => {
+    tr.onclick = e => pick(+tr.dataset.i, e);
+    tr.ondblclick = () => details(items[+tr.dataset.i].id);
+    tr.oncontextmenu = e => { e.preventDefault(); const i=+tr.dataset.i; if (!selected.has(items[i].id)) pick(i, {}); menu(e.clientX, e.clientY); };
+  });
+}
+
+async function extChips() {
+  const box = $("#extchips"); if (!box) return;
+  if (!extChips.cache) extChips.cache = await api("/api/extstats?review=1");
+  box.innerHTML = '<span class="hint" style="align-self:center">File types in the review list:</span>' +
+    extChips.cache.items.map(x => `<span class="cat" data-ext="${esc(x.ext)}" style="${filters.ext===x.ext?"border-color:var(--accent)":""}">.${esc(x.ext)}<b>${nf(x.n)}</b></span>`).join("");
+  box.querySelectorAll(".cat").forEach(c => c.onclick = () => { filters.ext = c.dataset.ext; list(true); });
+  const ce = $("#clearext"); if (ce) ce.onclick = e => { e.preventDefault(); delete filters.ext; list(true); };
+}
+
+function pick(i, e) {
+  const id = items[i].id;
+  if (e.shiftKey && lastClicked != null) {
+    const [a,b] = [Math.min(lastClicked,i), Math.max(lastClicked,i)];
+    for (let k=a;k<=b;k++) selected.add(items[k].id);
+  } else if (e.ctrlKey || e.metaKey) {
+    selected.has(id) ? selected.delete(id) : selected.add(id);
+  } else { selected.clear(); selected.add(id); }
+  lastClicked = i;
+  document.querySelectorAll("tbody tr").forEach(tr => tr.classList.toggle("sel", selected.has(items[+tr.dataset.i].id)));
+}
+
+// ---------- Context menu ----------
+function menu(x, y) {
+  const ids = [...selected], one = ids.length === 1, f = items.find(it => it.id === ids[0]);
+  const n = one ? "" : ` (${ids.length} files)`;
+  const m = $("#menu");
+  m.innerHTML = `
+    <div data-a="identify">Identify …${n}</div>
+    <div data-a="approve">Accept suggested identification${n}</div>
+    <div data-a="category">Change category …${n}</div>
+    <div data-a="keywords">Add keywords …${n}</div>
+    <hr>
+    ${one ? `<div data-a="open">Open file location</div><div data-a="copy">Copy path</div><div data-a="details">Details</div><hr>` : ""}
+    <div data-a="${f && f.ignored ? "unignore" : "ignore"}">${f && f.ignored ? "Stop ignoring" : "Ignore file"}${n}</div>
+    <div data-a="reset">Reset to automatic${n}</div>`;
+  m.style.display = "block";
+  m.style.left = Math.min(x, innerWidth - m.offsetWidth - 8) + "px";
+  m.style.top = Math.min(y, innerHeight - m.offsetHeight - 8) + "px";
+  m.querySelectorAll("div[data-a]").forEach(d => d.onclick = () => { m.style.display="none"; action(d.dataset.a, ids, f); });
+}
+document.addEventListener("click", e => { if (!e.target.closest("#menu")) $("#menu").style.display = "none"; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { $("#menu").style.display="none"; closeDlg(); } });
+
+async function action(a, ids, f) {
+  if (a === "identify") return identifyDlg(ids, f, "all");
+  if (a === "category") return identifyDlg(ids, f, "category");
+  if (a === "keywords") return identifyDlg(ids, f, "keywords");
+  if (a === "details") return details(f.id);
+  if (a === "approve") { await api("/api/approve", {ids}); toast("Accepted"); return list(true); }
+  if (a === "ignore" || a === "unignore") { await api("/api/ignore", {ids, ignored: a==="ignore"}); toast(a==="ignore"?"Ignored":"No longer ignored"); return list(true); }
+  if (a === "reset") { await api("/api/reset", {ids}); toast("Reset to automatic"); return list(true); }
+  if (a === "copy") { await copy(f.path); return; }
+  if (a === "open") {
+    const r = await api("/api/open", {id: f.id});
+    if (!r.ok) { await copy(f.path); toast("Path copied – paste it into Explorer"); }
+  }
+}
+async function copy(t) { try { await navigator.clipboard.writeText(t); toast("Path copied"); } catch { prompt("Copy the path:", t); } }
+
+// ---------- Dialogs ----------
+function openDlg(html) { $("#dlg").innerHTML = html; $("#ov").style.display = "flex"; }
+function closeDlg() { $("#ov").style.display = "none"; }
+$("#ov").onclick = e => { if (e.target.id === "ov") closeDlg(); };
+
+async function loadCats() {
+  const r = await api("/api/categories");
+  $("#catlist").innerHTML = r.categories.map(c => `<option value="${esc(c)}">`).join("");
+}
+
+async function identifyDlg(ids, f, mode) {
+  await loadCats();
+  const one = ids.length === 1;
+  const fields = mode === "category" ? ["category"] : mode === "keywords" ? ["keywords"] :
+                 ["category","product","vendor","version","kind","keywords"];
+  const labels = {category:"Category (e.g. Software/Security)", product:"Program / content", vendor:"Vendor",
+                  version:"Version", kind:"Kind (e.g. Installer, Movie, Album)", keywords:"Keywords (separated by spaces)"};
+  openDlg(`<h3>${mode==="keywords"?"Add keywords":mode==="category"?"Change category":"Identify"} ${one ? "– "+esc(f.name) : `– ${ids.length} files`}</h3>
+    ${fields.map(k => `<label>${labels[k]}</label><input id="f_${k}" ${k==="category"?'list="catlist"':""} value="${esc(one || mode==="category" ? (f[k]||"") : "")}">`).join("")}
+    ${!one && mode==="all" ? '<p class="hint">Empty fields keep the values the files already have.</p>' : ""}
+    ${!one && mode==="keywords" ? '<p class="hint">The keywords are added to the existing ones.</p>' : ""}
+    <div class="row"><button class="btn" onclick="closeDlg()">Cancel</button><button class="btn primary" id="save">Save</button></div>`);
+  $("#f_"+fields[0]).focus();
+  $("#dlg").onkeydown = e => { if (e.key === "Enter") $("#save").click(); };
+  $("#save").onclick = async () => {
+    const body = {ids};
+    for (const k of fields) { const v = $("#f_"+k).value.trim(); if (one || v || mode!=="all") body[k] = v; }
+    if (mode === "keywords" && !one) { body.add_keywords = body.keywords; delete body.keywords; }
+    await api("/api/identify", body);
+    closeDlg(); toast("Saved");
+    if (one && mode === "all") await offerSimilar(ids[0], body);
+    list(true);
+  };
+}
+
+async function offerSimilar(id, body) {
+  const r = await api("/api/similar?id=" + id);
+  if (!r.items.length) return;
+  const sim = r.items;
+  return new Promise(res => {
+    openDlg(`<h3>Found ${nf(sim.length)} similar files</h3>
+      <p class="hint">Same name pattern, or unknown files of the same type in the same folder. Give them the same classification?</p>
+      <div style="max-height:260px;overflow:auto;font-size:13px">${sim.slice(0,100).map(s =>
+        `<label style="display:flex;gap:6px;color:var(--text);margin:2px 0"><input type="checkbox" checked value="${s.id}" style="width:auto"> ${ST[s.status][0]} ${esc(s.name)} <span class="hint">${esc(s.folder)}</span></label>`).join("")}
+        ${sim.length>100?`<p class="hint">… and ${nf(sim.length-100)} more (all are included)</p>`:""}</div>
+      <div class="row"><button class="btn" id="no">No thanks</button><button class="btn primary" id="yes">Apply to selected</button></div>`);
+    $("#no").onclick = () => { closeDlg(); res(); };
+    $("#yes").onclick = async () => {
+      const unchecked = new Set([...document.querySelectorAll("#dlg input[type=checkbox]:not(:checked)")].map(c => +c.value));
+      const ids = sim.map(s => s.id).filter(i => !unchecked.has(i));
+      const b = {...body, ids};
+      if (ids.length) await api("/api/identify", b);
+      closeDlg(); toast(`${nf(ids.length)} files updated`); res();
+    };
+  });
+}
+
+async function details(id) {
+  const f = await api("/api/file?id=" + id);
+  const kv = o => Object.entries(o||{}).filter(([,v]) => v!==null && v!=="" ).map(([k,v]) => `<div>${esc(k)}</div><div>${esc(typeof v==="object"?JSON.stringify(v):v)}</div>`).join("");
+  openDlg(`<h3>${esc(f.name)}</h3>
+    <div class="kv">
+      <div>Status</div><div>${ST[f.status][0]} ${ST[f.status][1]}${f.ignored?" (ignored)":""}${f.missing?" (missing from disk)":""}</div>
+      <div>Path</div><div>${esc(f.path)}</div>
+      <div>Size</div><div>${fmtSize(f.size)}</div>
+      <div>Created / modified</div><div>${fmtDate(f.ctime)} / ${fmtDate(f.mtime)}</div>
+      <div>Category</div><div>${esc(f.category||"–")}</div>
+      <div>Program / content</div><div>${esc(f.product||"–")}</div>
+      <div>Vendor</div><div>${esc(f.vendor||"–")}</div>
+      <div>Version</div><div>${esc(f.version||"–")}</div>
+      <div>Kind</div><div>${esc(f.kind||"–")}</div>
+      <div>Keywords</div><div>${esc(f.keywords||"–")}</div>
+      <div>Reason</div><div>${esc(f.reason||"")} (confidence ${Math.round((f.confidence||0)*100)}%)</div>
+      ${f.error?`<div>Error</div><div>${esc(f.error)}</div>`:""}
+    </div>
+    ${Object.keys(f.meta||{}).length ? `<h2>Metadata from the file</h2><div class="kv">${kv(f.meta)}</div>` : ""}
+    ${f.override ? `<h2>Automatic suggestion (manually overridden)</h2><div class="kv">${kv({Category:f.auto.category, Program:f.auto.product, Vendor:f.auto.vendor, Kind:f.auto.kind, Reason:f.auto.reason})}</div>` : ""}
+    <div class="row"><button class="btn primary" onclick="closeDlg()">Close</button></div>`);
+}
+
+// ---------- Scanning ----------
+$("#scanbtn").onclick = async () => {
+  const s = await api("/api/scan");
+  if (s.running) { await api("/api/scan/stop", {}); toast("Stopping scan …"); }
+  else { await api("/api/scan", {}); toast("Scan started"); }
+  poll();
+};
+let wasRunning = false;
+async function poll() {
+  const s = await api("/api/scan");
+  let txt = s.message || "";
+  if (s.running && s.phase === "list") txt = `Reading folder listings: ${nf(s.total)} files found …`;
+  else if (s.running) {
+    const pct = s.total ? Math.min(100, Math.floor(s.seen * 100 / s.total)) : 0;
+    const eta = s.eta == null ? "estimating time …" : s.eta < 90 ? "under 2 min left" :
+      s.eta < 5400 ? `about ${Math.round(s.eta/60)} min left` : `about ${(s.eta/3600).toFixed(1)} h left`;
+    txt = `Scanning ${pct}% (${nf(s.seen)} of ${nf(s.total)}) · ${nf(s.analyzed)} analyzed · ${eta}`;
+  }
+  $("#scanstate").textContent = txt;
+  $("#scanbtn").textContent = s.running ? "Stop" : "Scan now";
+  if (wasRunning && !s.running && view === "home") home();
+  wasRunning = s.running;
+  clearTimeout(poll._t); poll._t = setTimeout(poll, s.running ? 1500 : 10000);
+}
+go("home"); poll();
+</script>
+</body>
+</html>

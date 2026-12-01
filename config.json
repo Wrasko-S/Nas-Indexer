@@ -1,0 +1,29 @@
+{
+  "roots": [
+    "\\\\NAS"
+  ],
+  "database": "nas_index.db",
+  "host": "127.0.0.1",
+  "port": 8765,
+  "scan_on_start": false,
+  "scan_interval_minutes": 360,
+  "fingerprint_bytes": 4096,
+  "use_ffprobe": true,
+  "exclude_dirs": [
+    "#recycle",
+    "#snapshot",
+    "@eaDir",
+    "@Recycle",
+    "@Recently-Snapshot",
+    "$RECYCLE.BIN",
+    "System Volume Information",
+    ".Trash-1000",
+    ".AppleDouble"
+  ],
+  "exclude_files": [
+    "Thumbs.db",
+    "desktop.ini",
+    ".DS_Store",
+    "._*"
+  ]
+}
