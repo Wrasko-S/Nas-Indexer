@@ -129,4 +129,8 @@ A new, empty database is created on the next start. Note that this also removes 
 
 Questions, ideas or bugs? Come say hi on the **[Wrasko Games Discord](https://discord.gg/nkxkg4PWa)**.
 
+## License
+
+Released under the [MIT License](LICENSE). You are free to use, modify and share it — just keep the copyright notice.
+
 © 2026 Wrasko Games
